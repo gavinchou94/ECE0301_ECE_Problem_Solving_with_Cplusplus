@@ -134,33 +134,71 @@ void Simulator::update()
 bool Simulator::export_image(std::string outfile)
 {
   int size = simgrid.get_size();
-  // the vector owns the pixels and frees them on every path out of this function
-  std::vector<RGBPIXEL> pixels(std::size_t(size) * size);
+  // same cell size and digit size as export_animation, so the picture matches the GIF
+  int cell = (size <= 10) ? 56 : (size <= 16) ? 40
+                                              : 20;
+  int digit = (size <= 10) ? 3 : (size <= 16) ? 2
+                                              : 0;
+  int side = size * cell;
+  Canvas img(side, side);
 
   for (int r = 0; r < size; r++)
   {
     for (int c = 0; c < size; c++)
     {
-      RGBPIXEL color = ((r + c) % 2 == 0) ? WHITE : BLACK;
-      switch (get_type(Location{r, c}))
+      int x0 = c * cell, y0 = r * cell;
+      img.fill(x0, y0, cell, cell, (r + c) % 2 == 0 ? GRASS_A : GRASS_B);
+
+      AgentType type = get_type(Location{r, c});
+      if (type == NONE)
       {
-      case ACORN:
-        color = GOLD;
-        break;
-      case SQUL:
-        color = BLUE;
-        break;
-      case FOX:
-        color = GRAY;
-        break;
-      case NONE:
-        break;
+        continue;
       }
-      pixels.at(std::size_t(r) * size + c) = color;
+      // paint the agent's shape pixel by pixel, (dx, dy) measured from the cell center
+      int h = cell * 3 / 7;
+      for (int dy = -h; dy <= h; dy++)
+      {
+        for (int dx = -h; dx <= h; dx++)
+        {
+          bool inside = false;
+          Color color = ACORN_C;
+          if (type == ACORN)
+          {
+            inside = dx * dx + dy * dy <= (h - 3) * (h - 3);
+          }
+          else if (type == SQUL)
+          {
+            inside = true;
+            color = SQUL_C;
+          }
+          else
+          {
+            inside = 4 * std::abs(dx) <= 3 * (h - dy); // triangle, wide at the top
+            color = FOX_C;
+          }
+          if (inside)
+          {
+            img.set(x0 + cell / 2 + dx, y0 + cell / 2 + dy, color);
+          }
+        }
+      }
+      if (digit > 0)
+      {
+        int energy = simgrid.get_cell(Location{r, c})->get_energy();
+        img.number(energy, x0 + cell / 2, y0 + cell / 2 - (type == FOX ? 2 * digit : 0), digit);
+      }
     }
   }
 
-  return export_bmp(RGBIMAGEDATA{pixels.data(), size, size}, outfile);
+  // the vector owns the pixels and frees them on every path out of this function
+  std::vector<RGBPIXEL> pixels(std::size_t(side) * side);
+  const uint8_t *rgba = img.data();
+  for (std::size_t i = 0; i < pixels.size(); i++)
+  {
+    pixels[i] = RGBPIXEL{rgba[4 * i + 2], rgba[4 * i + 1], rgba[4 * i]};
+  }
+
+  return export_bmp(RGBIMAGEDATA{pixels.data(), side, side}, outfile);
 }
 
 /*

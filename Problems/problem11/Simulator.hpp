@@ -33,9 +33,9 @@ public:
       void update();
 
       /*
-      Writes a bitmap of the current grid to outfile (for example "output.bmp"), one pixel per cell:
-      gold = Acorn, blue = Squirrel, gray = Fox, black/white checkerboard = empty.
-      Returns false if the file cannot be created.
+      Writes a bitmap of the current grid to outfile (for example "output.bmp"), in the same style as
+      export_animation: green checkerboard, gold circle = Acorn, blue square = Squirrel, red triangle = Fox,
+      each with its energy (grids above 16 x 16 show no numbers). Returns false if the file cannot be created.
       */
       bool export_image(std::string outfile);
 
